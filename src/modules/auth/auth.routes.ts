@@ -12,6 +12,7 @@ import {
 import { validate } from "../../middlewares/validate.middleware";
 import { registerSchema, loginSchema } from "../../schemas/auth.schema";
 import { authMiddleware } from "../../middlewares/auth.middleware";
+import { loginRateLimiter } from "../../middlewares/authRateLimiter";
 
 // 🔐 AUTH MIDDLEWARE (you should already have this)
 
@@ -31,6 +32,7 @@ router.post(
 ------------------------------ */
 router.post(
   "/login",
+  loginRateLimiter,
   validate(loginSchema),
   login
 );

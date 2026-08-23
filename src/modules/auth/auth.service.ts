@@ -1,30 +1,74 @@
 import prisma from "../../config/db";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+
 import { RegisterInput, AuthResponse } from "./auth.types";
+
 import { Role } from "../../rules/roles";
 import { ROLE_PERMISSIONS } from "../../rules/role.permissions";
-import admin from "../../config/firebase";
-import { mapUserResponse } from "../../types/user.mapper";
+
 import { userResource } from "../users/user.resource";
+import { checkLoginLock, recordFailedLogin, resetLoginAttempts } from "./loginSecurity.service";
+
+// =========================================================
+// JWT CONFIGURATION
+// =========================================================
+
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET environment variable is not configured");
+}
+
+/*
+ * Access-token lifetime.
+ *
+ * jsonwebtoken accepts a number in seconds.
+ *
+ * 15 minutes = 900 seconds.
+ *
+ * Keeping this as a number avoids the TypeScript
+ * `expiresIn` StringValue overload problem.
+ */
+const JWT_ACCESS_TOKEN_EXPIRES_IN = 15 * 60;
 
 
+// =========================================================
+// REGISTER USER
+// =========================================================
 
-const JWT_SECRET = process.env.JWT_SECRET!;
-
-// REGISTER
 export const registerUser = async (
   data: RegisterInput
 ): Promise<AuthResponse> => {
+
+  // -------------------------------------------------------
+  // Check whether user already exists
+  // -------------------------------------------------------
+
   const existingUser = await prisma.user.findUnique({
-    where: { phone: data.phone },
+    where: {
+      phone: data.phone,
+    },
   });
 
   if (existingUser) {
     throw new Error("User already exists");
   }
 
-  const hashedPassword = await bcrypt.hash(data.password, 10);
+
+  // -------------------------------------------------------
+  // Hash password
+  // -------------------------------------------------------
+
+  const hashedPassword = await bcrypt.hash(
+    data.password,
+    10
+  );
+
+
+  // -------------------------------------------------------
+  // Create user
+  // -------------------------------------------------------
 
   const user = await prisma.user.create({
     data: {
@@ -32,19 +76,50 @@ export const registerUser = async (
       phone: data.phone,
       email: data.email,
       password: hashedPassword,
+
+      // Default role for self-registration
       role: "driver",
     },
   });
 
-  const token = jwt.sign(
-    { id: user.id, role: user.role },
-    JWT_SECRET,
-    { expiresIn: "7d" }
-  );
+
+  // -------------------------------------------------------
+  // Resolve role permissions
+  // -------------------------------------------------------
 
   const role = user.role as Role;
 
-  const permissions = ROLE_PERMISSIONS[role] || [];
+  const permissions =
+    ROLE_PERMISSIONS[role] ?? [];
+
+
+  // -------------------------------------------------------
+  // Generate short-lived access token
+  // -------------------------------------------------------
+
+  const token = jwt.sign(
+    {
+      id: user.id,
+      role: user.role,
+      permissions,
+    },
+
+    JWT_SECRET,
+
+    {
+      /*
+       * 15 minutes.
+       *
+       * Previously this was 7 days.
+       */
+      expiresIn: JWT_ACCESS_TOKEN_EXPIRES_IN,
+    }
+  );
+
+
+  // -------------------------------------------------------
+  // Return authentication response
+  // -------------------------------------------------------
 
   return {
     user: {
@@ -52,138 +127,164 @@ export const registerUser = async (
       full_name: user.full_name,
       phone: user.phone,
       role: user.role,
-      permissions, // 👈 frontend uses this
-
+      permissions,
     },
+
     token,
   };
 };
 
-// LOGIN
 
 export const loginUser = async (data: {
   email: string;
   password: string;
 }) => {
-  // 1. find user by EMAIL (NOT phone)
-  const user = await prisma.user.findUnique({
-    where: { email: data.email },
-  });
+
+  const email =
+    data.email.trim().toLowerCase();
+
+
+  // =======================================================
+  // 1. CHECK ACCOUNT LOCK
+  // =======================================================
+
+  const lockStatus =
+    await checkLoginLock(email);
+
+  if (lockStatus.locked) {
+
+    const error = new Error(
+      "Too many failed login attempts. Please try again later."
+    );
+
+    (error as any).statusCode = 429;
+
+    throw error;
+  }
+
+
+  // =======================================================
+  // 2. FIND USER
+  // =======================================================
+
+  const user =
+    await prisma.user.findUnique({
+      where: {
+        email,
+      },
+    });
+
+
+  // =======================================================
+  // 3. USER NOT FOUND
+  // =======================================================
 
   if (!user) {
+
+    await recordFailedLogin(email);
+
     throw new Error("Invalid credentials");
   }
 
-  // 2. ensure password exists
+
+  // =======================================================
+  // 4. PASSWORD NOT CONFIGURED
+  // =======================================================
+
   if (!user.password) {
-    throw new Error("User password not set");
+
+    await recordFailedLogin(email);
+
+    throw new Error("Invalid credentials");
   }
 
-  // 3. compare password
-  const isMatch = await bcrypt.compare(data.password, user.password);
+
+  // =======================================================
+  // 5. VERIFY PASSWORD
+  // =======================================================
+
+  const isMatch =
+    await bcrypt.compare(
+      data.password,
+      user.password
+    );
+
+
+  // =======================================================
+  // 6. INVALID PASSWORD
+  // =======================================================
 
   if (!isMatch) {
-    throw new Error("Invalid credentials");
+
+    const failure =
+      await recordFailedLogin(email);
+
+
+    if (failure.locked) {
+
+      const error = new Error(
+        "Too many failed login attempts. Please try again later."
+      );
+
+      (error as any).statusCode = 429;
+
+      throw error;
+    }
+
+
+    throw new Error(
+      "Invalid credentials"
+    );
   }
 
-  // 4. RBAC permissions
-  const role = user.role as Role;
-  const permissions = ROLE_PERMISSIONS[role] || [];
 
-  // 5. generate JWT
+  // =======================================================
+  // 7. SUCCESSFUL LOGIN
+  // =======================================================
+
+  await resetLoginAttempts(email);
+
+
+  // =======================================================
+  // 8. RBAC
+  // =======================================================
+
+  const role = user.role as Role;
+
+  const permissions =
+    ROLE_PERMISSIONS[role] ?? [];
+
+
+  // =======================================================
+  // 9. SHORT-LIVED JWT
+  // =======================================================
+
   const token = jwt.sign(
     {
       id: user.id,
       role,
       permissions,
     },
+
     JWT_SECRET,
-    { expiresIn: "7d" }
+
+    {
+      // 15 minutes
+      expiresIn: 15 * 60,
+    }
   );
 
-  // 6. return clean response
+
+  // =======================================================
+  // 10. RESPONSE
+  // =======================================================
+
   return {
     user: userResource({
       ...user,
       permissions,
     }),
+
     token,
   };
 };
-
-
-
-
-// export const firebaseLoginUser = async (idToken: string) => {
-//   if (!idToken) {
-//     throw new Error("Firebase ID token is required");
-//   }
-
-//   // 1. VERIFY FIREBASE TOKEN
-//   const decoded = await admin.auth().verifyIdToken(idToken);
-
-//   const uid = decoded.uid;
-//   const phone = decoded.phone_number;
-
-//   if (!uid) throw new Error("Invalid Firebase token");
-//   if (!phone) throw new Error("Phone number not provided by Firebase");
-
-//   // 2. FIND USER
-//   let user = await prisma.user.findFirst({
-//     where: {
-//       OR: [{ firebase_uid: uid }, { phone }],
-//     },
-//     include: {
-//       driverProfile: true,
-//     },
-//   });
-
-//   // 3. CREATE OR LINK USER
-//   if (!user) {
-//     user = await prisma.user.create({
-//       data: {
-//         firebase_uid: uid,
-//         phone,
-//         role: "driver",
-//         full_name: "",
-//         status: "ACTIVE",
-//         gender: "MALE",
-//       },
-//       include: {
-//         driverProfile: true,
-//       },
-//     });
-//   } else {
-//     if (!user.firebase_uid) {
-//       user = await prisma.user.update({
-//         where: { id: user.id },
-//         data: { firebase_uid: uid },
-//         include: {
-//           driverProfile: true,
-//         },
-//       });
-//     }
-//   }
-
-//   // 4. ROLE + PERMISSIONS
-//   const role = user.role;
-//   const permissions = ROLE_PERMISSIONS[role] || [];
-
-//   // 5. TOKEN
-//   const token = jwt.sign(
-//     {
-//       id: user.id,
-//       role,
-//       permissions,
-//     },
-//     JWT_SECRET,
-//     { expiresIn: "7d" }
-//   );
-
-//   // 6. CLEAN RESPONSE (IMPORTANT)
-//   return {
-//     user: mapUserResponse(user, permissions),
-//     token,
-//     hasDriverProfile: !!user.driverProfile,
-//   };
-// };

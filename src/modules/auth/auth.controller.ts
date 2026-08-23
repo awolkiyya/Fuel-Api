@@ -57,21 +57,33 @@ export const register = async (req: Request, res: Response) => {
 /* -----------------------------
    LOGIN WITH PASSWORD
 ------------------------------ */
+export const login = async (
+  req: Request,
+  res: Response
+) => {
 
-export const login = async (req: Request, res: Response) => {
   try {
-    const result = await loginUser(req.body);
 
-    // Store token in secure HttpOnly cookie
+    const result =
+      await loginUser(req.body);
+
+
     res.cookie("accessToken", result.token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure:
+        process.env.NODE_ENV === "production",
+
       sameSite: "lax",
-      maxAge: 1000 * 60 * 60 * 24, // 1 day
+
+      // 15 minutes
+      maxAge: 1000 * 60 * 15,
+
       path: "/",
     });
 
+
     return sendResponse(res, {
+
       statusCode: 200,
 
       message: "Login successful",
@@ -79,21 +91,34 @@ export const login = async (req: Request, res: Response) => {
       data: {
         user: result.user,
 
-        // Keep returning for existing frontend logic
         accessToken: result.token,
       },
     });
+
   } catch (error: any) {
-    console.error("LOGIN ERROR:", error);
+
+    console.error(
+      "LOGIN ERROR:",
+      error
+    );
+
 
     return sendError(res, {
-      statusCode: error.statusCode ?? 401,
-      message: error.message ?? "Invalid credentials",
-      code: "LOGIN_FAILED",
+
+      statusCode:
+        error.statusCode ?? 401,
+
+      message:
+        error.message ??
+        "Invalid credentials",
+
+      code:
+        error.statusCode === 429
+          ? "LOGIN_RATE_LIMITED"
+          : "LOGIN_FAILED",
     });
   }
 };
-
 /* -----------------------------
    REQUEST OTP
 ------------------------------ */
