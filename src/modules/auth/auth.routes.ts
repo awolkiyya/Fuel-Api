@@ -1,6 +1,5 @@
 import { Router } from "express";
 import {
-  register,
   login,
   me,
   logout,
@@ -18,14 +17,14 @@ import { loginRateLimiter } from "../../middlewares/authRateLimiter";
 
 const router = Router();
 
-/* -----------------------------
-   REGISTER
------------------------------- */
-router.post(
-  "/register",
-  validate(registerSchema),
-  register
-);
+// /* -----------------------------
+//    REGISTER
+// ------------------------------ */
+// router.post(
+//   "/register",
+//   validate(registerSchema),
+//   register
+// );
 
 /* -----------------------------
    LOGIN

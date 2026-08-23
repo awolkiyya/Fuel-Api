@@ -32,27 +32,27 @@ const driverProfileInclude = {
    REGISTER
 ------------------------------ */
 
-export const register = async (req: Request, res: Response) => {
-  try {
-    const result = await registerUser(req.body);
+// export const register = async (req: Request, res: Response) => {
+//   try {
+//     const result = await registerUser(req.body);
 
-    return sendResponse(res, {
-      statusCode: 201,
+//     return sendResponse(res, {
+//       statusCode: 201,
 
-      message: "User registered successfully",
+//       message: "User registered successfully",
 
-      data: result,
-    });
-  } catch (error: any) {
-    return sendError(res, {
-      statusCode: 400,
+//       data: result,
+//     });
+//   } catch (error: any) {
+//     return sendError(res, {
+//       statusCode: 400,
 
-      message: error.message || "Registration failed",
+//       message: error.message || "Registration failed",
 
-      code: "REGISTER_FAILED",
-    });
-  }
-};
+//       code: "REGISTER_FAILED",
+//     });
+//   }
+// };
 
 /* -----------------------------
    LOGIN WITH PASSWORD
