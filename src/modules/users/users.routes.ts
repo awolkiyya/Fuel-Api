@@ -1,83 +1,192 @@
 import { Router } from "express";
+
 import {
   getUsers,
   getUserById,
   createUser,
   updateUser,
   deleteUser,
-  resetUserPassword, // 👈 add this
+  resetUserPassword,
 } from "./users.controller";
 
 import { authMiddleware } from "../../middlewares/auth.middleware";
+
 import { validate } from "../../middlewares/validate.middleware";
-import { requirePermission } from "../../middlewares/permission.middleware";
 
 import {
   createUserSchema,
   updateUserSchema,
   idParamSchema,
-  resetUserPasswordSchema, // 👈 add this
+  resetUserPasswordSchema,
 } from "../../schemas/users.schema";
+import { PERMISSIONS, requirePermission } from "../../middlewares/authorization.middleware";
 
 const router = Router();
 
-// =====================================================
-// USERS
-// =====================================================
+/**
+ * =====================================================
+ * USERS
+ * =====================================================
+ *
+ * IMPORTANT:
+ *
+ * Authentication:
+ *   authMiddleware
+ *
+ * Authorization:
+ *   requirePermission(...)
+ *
+ * Validation:
+ *   validate(...)
+ *
+ * Backend remains the final security authority.
+ *
+ * =====================================================
+ */
 
-// 👤 GET ALL USERS
+/**
+ * =====================================================
+ * GET ALL USERS
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.view
+ *
+ */
 router.get(
   "/",
   authMiddleware,
-  requirePermission("manage_users"),
-  getUsers
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_VIEW,
+  ),
+  getUsers,
 );
 
-// 👤 GET USER BY ID
+/**
+ * =====================================================
+ * GET USER BY ID
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.view
+ *
+ */
 router.get(
   "/:id",
   authMiddleware,
-  requirePermission("manage_users"),
-  validate(idParamSchema, "params"),
-  getUserById
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_VIEW,
+  ),
+  validate(
+    idParamSchema,
+    "params",
+  ),
+  getUserById,
 );
 
-// ➕ CREATE USER
+/**
+ * =====================================================
+ * CREATE USER
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.create
+ *
+ */
 router.post(
   "/",
   authMiddleware,
-  requirePermission("manage_users"),
-  validate(createUserSchema),
-  createUser
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_CREATE,
+  ),
+  validate(
+    createUserSchema,
+  ),
+  createUser,
 );
 
-// ✏️ UPDATE USER
+/**
+ * =====================================================
+ * UPDATE USER
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.update
+ *
+ */
 router.put(
   "/:id",
   authMiddleware,
-  requirePermission("manage_users"),
-  validate(idParamSchema, "params"),
-  validate(updateUserSchema),
-  updateUser
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_UPDATE,
+  ),
+  validate(
+    idParamSchema,
+    "params",
+  ),
+  validate(
+    updateUserSchema,
+  ),
+  updateUser,
 );
 
-// 🔑 RESET USER PASSWORD (Admin)
+/**
+ * =====================================================
+ * RESET USER PASSWORD
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.update
+ *
+ * You could create a dedicated permission such as:
+ *
+ * system.users.password.update
+ *
+ * later if you want stricter separation.
+ *
+ */
 router.patch(
   "/:id/reset-password",
   authMiddleware,
-  requirePermission("manage_users"),
-  validate(idParamSchema, "params"),
-  validate(resetUserPasswordSchema),
-  resetUserPassword
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_UPDATE,
+  ),
+  validate(
+    idParamSchema,
+    "params",
+  ),
+  validate(
+    resetUserPasswordSchema,
+  ),
+  resetUserPassword,
 );
 
-// ❌ DELETE USER
+/**
+ * =====================================================
+ * DELETE USER
+ * =====================================================
+ *
+ * Requires:
+ *
+ * system.users.delete
+ *
+ */
 router.delete(
   "/:id",
   authMiddleware,
-  requirePermission("manage_users"),
-  validate(idParamSchema, "params"),
-  deleteUser
+  requirePermission(
+    PERMISSIONS.SYSTEM_USERS_DELETE,
+  ),
+  validate(
+    idParamSchema,
+    "params",
+  ),
+  deleteUser,
 );
 
 export default router;

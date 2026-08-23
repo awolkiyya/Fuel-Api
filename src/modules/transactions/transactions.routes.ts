@@ -1,4 +1,5 @@
 import { Router } from "express";
+
 import {
   createOrganizationTransaction,
   createTransaction,
@@ -6,50 +7,87 @@ import {
 } from "./transactions.controller";
 
 import { authMiddleware } from "../../middlewares/auth.middleware";
+
+import {
+  PERMISSIONS,
+  requirePermission,
+} from "../../middlewares/authorization.middleware";
+
 import { validate } from "../../middlewares/validate.middleware";
 
-import { createTransactionSchema } from "../../schemas/transactions.schema";
+import {
+  createTransactionSchema,
+} from "../../schemas/transactions.schema";
 
 const router = Router();
 
+/**
+ * =====================================================
+ * NORMAL FUEL TRANSACTIONS
+ * =====================================================
+ */
 
-// normal user related
-
+/**
+ * POST /api/transactions
+ *
+ * Create a fuel transaction.
+ *
+ * Requires:
+ *   transaction.create
+ */
 router.post(
   "/",
   authMiddleware,
-  validate(createTransactionSchema),
-  createTransaction
+  requirePermission(
+    PERMISSIONS.TRANSACTION_CREATE,
+  ),
+  validate(
+    createTransactionSchema,
+  ),
+  createTransaction,
 );
 
-router.get("/", authMiddleware, getTransactions);
+/**
+ * =====================================================
+ * GET TRANSACTIONS
+ * =====================================================
+ *
+ * GET /api/transactions
+ *
+ * Requires:
+ *   transaction.view
+ */
+router.get(
+  "/",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.TRANSACTION_VIEW,
+  ),
+  getTransactions,
+);
 
-
-
-// orginization related 
-// =====================================================
-// ORGANIZATION FUEL TRANSACTIONS
-// =====================================================
-
-// POST /api/transactions/organization
-// Dispense fuel to an organization.
+/**
+ * =====================================================
+ * ORGANIZATION FUEL TRANSACTIONS
+ * =====================================================
+ *
+ * POST /api/transactions/organization
+ *
+ * Dispense fuel to an organization.
+ *
+ * Requires:
+ *   transaction.create
+ *
+ * IMPORTANT:
+ * This endpoint must NOT be public.
+ */
 router.post(
   "/organization",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.TRANSACTION_CREATE,
+  ),
   createOrganizationTransaction,
 );
-
-// // GET /api/transactions/organization/:organizationId
-// // Get transactions belonging to an organization.
-// router.get(
-//   "/organization/:organizationId",
-//   getOrganizationTransactions,
-// );
-
-// // GET /api/transactions/organization/:organizationId/:transactionId
-// // Get one organization transaction.
-// router.get(
-//   "/organization/:organizationId/:transactionId",
-//   getOrganizationTransactionById,
-// );
 
 export default router;

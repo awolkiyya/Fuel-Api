@@ -61,29 +61,69 @@ export const login = async (
   req: Request,
   res: Response
 ) => {
-
   try {
+    const result = await loginUser(req.body);
 
-    const result =
-      await loginUser(req.body);
+    /**
+     * =================================================
+     * ACCESS TOKEN
+     * =================================================
+     */
 
+    res.cookie(
+      "accessToken",
+      result.token,
+      {
+        httpOnly: true,
 
-    res.cookie("accessToken", result.token, {
-      httpOnly: true,
-      secure:
-        process.env.NODE_ENV === "production",
+        secure:
+          process.env.NODE_ENV === "production",
 
-      sameSite: "lax",
+        sameSite: "lax",
 
-      // 15 minutes
-      maxAge: 1000 * 60 * 15,
+        maxAge: 1000 * 60 * 15,
 
-      path: "/",
-    });
+        path: "/",
+      }
+    );
 
+    /**
+     * =================================================
+     * ROLE
+     * =================================================
+     *
+     * Plain cookie.
+     *
+     * Example:
+     *
+     * role=admin
+     *
+     * This is intentionally NOT encrypted.
+     *
+     * It is only used by the Next.js frontend
+     * middleware for route/UI authorization.
+     *
+     * Backend authorization MUST NOT trust this cookie.
+     */
+
+    res.cookie(
+      "role",
+      result.user.role,
+      {
+        httpOnly: true,
+
+        secure:
+          process.env.NODE_ENV === "production",
+
+        sameSite: "lax",
+
+        maxAge: 1000 * 60 * 15,
+
+        path: "/",
+      }
+    );
 
     return sendResponse(res, {
-
       statusCode: 200,
 
       message: "Login successful",
@@ -92,19 +132,18 @@ export const login = async (
         user: result.user,
 
         accessToken: result.token,
+
+        role: result.user.role,
       },
     });
 
   } catch (error: any) {
-
     console.error(
       "LOGIN ERROR:",
       error
     );
 
-
     return sendError(res, {
-
       statusCode:
         error.statusCode ?? 401,
 

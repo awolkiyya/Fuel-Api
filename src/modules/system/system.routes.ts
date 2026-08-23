@@ -1,43 +1,139 @@
-import { Router } from "express"
-import { authMiddleware } from "../../middlewares/auth.middleware"
-import { validate } from "../../middlewares/validate.middleware"
+import { Router } from "express";
 
-import { getSystemSettings, resetSystemSettings, updateSystemSettings } from "./system.controller"
-import { updateSystemSettingsSchema } from "../../schemas/systemSettingsRequest"
+import { authMiddleware } from "../../middlewares/auth.middleware";
 
-const router = Router()
+import {
+  requirePermission,
+  PERMISSIONS,
+} from "../../middlewares/authorization.middleware";
 
-/* --------------------------------
-   SYSTEM SETTINGS ROUTES
---------------------------------- */
+import { validate } from "../../middlewares/validate.middleware";
 
-/**
- * GET GLOBAL SYSTEM SETTINGS
- * (admin + system consumption)
- */
+import {
+  getSystemSettings,
+  resetSystemSettings,
+  updateSystemSettings,
+} from "./system.controller";
+
+import {
+  updateSystemSettingsSchema,
+} from "../../schemas/systemSettingsRequest";
+
+const router = Router();
+
+
+/*
+|--------------------------------------------------------------------------
+| SYSTEM SETTINGS
+|--------------------------------------------------------------------------
+|
+| These are GLOBAL system configuration endpoints.
+|
+| They are NOT station-specific.
+|
+| Therefore:
+|
+| requireStationAccess()
+|
+| must NOT be used here.
+|
+| Access is controlled by system-level permissions.
+|
+|--------------------------------------------------------------------------
+*/
+
+
+// =====================================================
+// GET GLOBAL SYSTEM SETTINGS
+// =====================================================
+//
+// Permission:
+//   system.settings.view
+//
+// Intended:
+//   admin
+//
+// station_manager:
+//   DENIED
+//
+// station_staff:
+//   DENIED
+//
+// driver:
+//   DENIED
+//
+// =====================================================
+
 router.get(
   "/system-settings",
-  authMiddleware,
-  getSystemSettings
-)
 
-/**
- * UPDATE SYSTEM SETTINGS (PARTIAL PATCH)
- */
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.SYSTEM_SETTINGS_VIEW
+  ),
+
+  getSystemSettings
+);
+
+
+// =====================================================
+// UPDATE GLOBAL SYSTEM SETTINGS
+// =====================================================
+//
+// Permission:
+//   system.settings.update
+//
+// This protects critical configuration such as:
+//
+// - system configuration
+// - infrastructure settings
+// - price control mode
+// - global pricing configuration
+// - other global settings
+//
+// =====================================================
+
 router.patch(
   "/system-settings",
-  authMiddleware,
-  validate(updateSystemSettingsSchema),
-  updateSystemSettings
-)
 
-/**
- * RESET SYSTEM SETTINGS TO DEFAULTS
- */
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.SYSTEM_SETTINGS_UPDATE
+  ),
+
+  validate(updateSystemSettingsSchema),
+
+  updateSystemSettings
+);
+
+
+// =====================================================
+// RESET GLOBAL SYSTEM SETTINGS
+// =====================================================
+//
+// Resetting global configuration is also an administrative
+// operation.
+//
+// We should NOT protect this only with authentication.
+//
+// Use the update permission because reset modifies
+// system configuration.
+//
+// =====================================================
+
 router.post(
   "/system-settings/reset",
-  authMiddleware,
-  resetSystemSettings
-)
 
-export default router
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.SYSTEM_SETTINGS_UPDATE
+  ),
+
+  resetSystemSettings
+);
+
+
+export default router;

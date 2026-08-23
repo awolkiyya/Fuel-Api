@@ -1,4 +1,5 @@
 import { Router } from "express";
+
 import {
   createFuelRequest,
   approveFuelRequest,
@@ -6,6 +7,8 @@ import {
 } from "./fuelRequests.controller";
 
 import { authMiddleware } from "../../middlewares/auth.middleware";
+
+
 import { validate } from "../../middlewares/validate.middleware";
 
 import {
@@ -13,27 +16,97 @@ import {
   approveFuelRequestSchema,
   idParamSchema,
 } from "../../schemas/fuelRequests.schema";
+import { PERMISSIONS, requirePermission } from "../../middlewares/authorization.middleware";
 
 const router = Router();
 
-// CREATE (VALIDATED)
+/*
+|--------------------------------------------------------------------------
+| FUEL REQUESTS
+|--------------------------------------------------------------------------
+|
+| Authorization is separated from authentication.
+|
+| authMiddleware
+|   -> verifies the authenticated user
+|
+| requirePermission(...)
+|   -> verifies what the authenticated user is allowed to do
+|
+| validate(...)
+|   -> validates request parameters/body
+|
+|--------------------------------------------------------------------------
+*/
+
+/*
+|--------------------------------------------------------------------------
+| CREATE FUEL REQUEST
+|--------------------------------------------------------------------------
+|
+| POST /fuel-requests
+|
+| Permission:
+|   FUEL_REQUEST_CREATE
+|
+*/
+
 router.post(
   "/",
   authMiddleware,
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_CREATE,
+  ),
   validate(createFuelRequestSchema),
-  createFuelRequest
+  createFuelRequest,
 );
 
-// GET
-router.get("/", authMiddleware, getFuelRequests);
+/*
+|--------------------------------------------------------------------------
+| GET FUEL REQUESTS
+|--------------------------------------------------------------------------
+|
+| GET /fuel-requests
+|
+| Permission:
+|   FUEL_REQUEST_VIEW
+|
+*/
 
-// APPROVE (VALIDATED)
+router.get(
+  "/",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_VIEW,
+  ),
+  getFuelRequests,
+);
+
+/*
+|--------------------------------------------------------------------------
+| APPROVE FUEL REQUEST
+|--------------------------------------------------------------------------
+|
+| PATCH /fuel-requests/:id/approve
+|
+| Permission:
+|   FUEL_REQUEST_APPROVE
+|
+| Validation:
+|   - idParamSchema        -> URL parameter
+|   - approveFuelRequestSchema -> request body
+|
+*/
+
 router.patch(
   "/:id/approve",
   authMiddleware,
-  validate(idParamSchema),        // params
-  validate(approveFuelRequestSchema), // body
-  approveFuelRequest
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_APPROVE,
+  ),
+  validate(idParamSchema),
+  validate(approveFuelRequestSchema),
+  approveFuelRequest,
 );
 
 export default router;

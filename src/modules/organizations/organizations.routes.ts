@@ -11,67 +11,216 @@ import {
   updateOrganizationFuelPolicy,
 } from "./organizations.controller";
 
+import { authMiddleware } from "../../middlewares/auth.middleware";
+
+import {
+  PERMISSIONS,
+  requirePermission,
+} from "../../middlewares/authorization.middleware";
+
 const router = Router();
 
-// =====================================================
-// ORGANIZATION MANAGEMENT
-// =====================================================
+/*
+|--------------------------------------------------------------------------
+| ORGANIZATION MANAGEMENT
+|--------------------------------------------------------------------------
+|
+| Authentication:
+|   authMiddleware
+|
+| Authorization:
+|   requirePermission(...)
+|
+| Resource ownership / business rules:
+|   Must still be enforced by the controller/service.
+|
+|--------------------------------------------------------------------------
+*/
 
-// GET /api/organizations
-// List organizations with pagination, search and filters.
-router.get("/", getOrganizations);
+/*
+|--------------------------------------------------------------------------
+| GET ORGANIZATIONS
+|--------------------------------------------------------------------------
+|
+| GET /api/organizations
+|
+| Requires:
+|
+| organization.view
+|
+*/
 
-// POST /api/organizations
-// Create a new organization.
-router.post("/", createOrganization);
+router.get(
+  "/",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_VIEW,
+  ),
+  getOrganizations,
+);
 
-// GET /api/organizations/:id
-// Get a single organization.
-router.get("/:id", getOrganizationById);
+/*
+|--------------------------------------------------------------------------
+| CREATE ORGANIZATION
+|--------------------------------------------------------------------------
+|
+| POST /api/organizations
+|
+| Requires:
+|
+| organization.create
+|
+*/
 
-// PATCH /api/organizations/:id
-// Update organization information.
-router.patch("/:id", updateOrganization);
+router.post(
+  "/",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_CREATE,
+  ),
+  createOrganization,
+);
 
-// DELETE /api/organizations/:id
-// Delete organization.
-router.delete("/:id", deleteOrganization);
+/*
+|--------------------------------------------------------------------------
+| GET ORGANIZATION BY ID
+|--------------------------------------------------------------------------
+|
+| GET /api/organizations/:id
+|
+| Requires:
+|
+| organization.view
+|
+*/
 
+router.get(
+  "/:id",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_VIEW,
+  ),
+  getOrganizationById,
+);
 
-// =====================================================
-// ORGANIZATION STATUS
-// =====================================================
+/*
+|--------------------------------------------------------------------------
+| UPDATE ORGANIZATION
+|--------------------------------------------------------------------------
+|
+| PATCH /api/organizations/:id
+|
+| Requires:
+|
+| organization.update
+|
+*/
 
-// PATCH /api/organizations/:id/status
-// Activate, deactivate, suspend or block an organization.
+router.patch(
+  "/:id",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_UPDATE,
+  ),
+  updateOrganization,
+);
+
+/*
+|--------------------------------------------------------------------------
+| DELETE ORGANIZATION
+|--------------------------------------------------------------------------
+|
+| DELETE /api/organizations/:id
+|
+| Requires:
+|
+| organization.delete
+|
+*/
+
+router.delete(
+  "/:id",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_DELETE,
+  ),
+  deleteOrganization,
+);
+
+/*
+|--------------------------------------------------------------------------
+| ORGANIZATION STATUS
+|--------------------------------------------------------------------------
+|
+| PATCH /api/organizations/:id/status
+|
+| Activates / deactivates / suspends / blocks organization.
+|
+| This is an UPDATE operation.
+|
+| Therefore:
+|
+| organization.update
+|
+| is sufficient unless you want a dedicated permission such as:
+|
+| organization.status.update
+|
+*/
+
 router.patch(
   "/:id/status",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_UPDATE,
+  ),
   updateOrganizationStatus,
 );
 
+/*
+|--------------------------------------------------------------------------
+| FUEL ACCESS CONTROL
+|--------------------------------------------------------------------------
+|
+| PATCH /api/organizations/:id/fuel-access
+|
+| Enables / disables organization fuel access.
+|
+| This changes organization configuration.
+|
+*/
 
-// =====================================================
-// FUEL ACCESS CONTROL
-// =====================================================
-
-// PATCH /api/organizations/:id/fuel-access
-// Enable or disable fuel access.
 router.patch(
   "/:id/fuel-access",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_UPDATE,
+  ),
   updateOrganizationFuelAccess,
 );
 
+/*
+|--------------------------------------------------------------------------
+| FUEL POLICY
+|--------------------------------------------------------------------------
+|
+| PATCH /api/organizations/:id/fuel-policy
+|
+| Updates:
+|
+| - quota requirement
+| - maximum transaction limit
+| - fuel policy configuration
+|
+*/
 
-// =====================================================
-// FUEL POLICY
-// =====================================================
-
-// PATCH /api/organizations/:id/fuel-policy
-// Update quota requirement and maximum transaction limit.
 router.patch(
   "/:id/fuel-policy",
+  authMiddleware,
+  requirePermission(
+    PERMISSIONS.ORGANIZATION_UPDATE,
+  ),
   updateOrganizationFuelPolicy,
 );
-
 
 export default router;

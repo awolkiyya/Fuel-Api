@@ -1,4 +1,4 @@
-import { Router } from "express"
+import { Router } from "express";
 
 import {
   createStation,
@@ -16,563 +16,836 @@ import {
   toggleDispenserStatus,
   addNozzle,
   toggleNozzleStatus,
-  updateQueueZone,
   adjustTankLevel,
   getStationAuditLogs,
   getStationFuelConfig,
   updateStationFuelConfig,
-  getStationNozzles, // 🔥 NEW
-} from "../controllers/stations.controller"
+  getStationNozzles,
+} from "../controllers/stations.controller";
 
-import { authMiddleware } from "../../../middlewares/auth.middleware"
-import { validate } from "../../../middlewares/validate.middleware"
-import { createStationSchema, updateStationSchema } from "../../../schemas/stations.schema"
-import upload from "../../../middlewares/upload.middleware"
-import { createStationStaffSchema, updateStaffPasswordSchema, updateStaffStatusSchema } from "../../../schemas/staff.schema"
-import { createStationStaff, getStationStaff, getStationStaffById, updateStaffPassword, updateStaffProfile, updateStaffStatus } from "../controllers/staff.controller"
-import { approveFuelRequest, cancelFuelRequest, completeDispensingFuelRequest, getCurrentStationFuelRequest, getRejectionReasons, getStationFuelRequestById, getStationFuelRequests, rejectFuelRequest, startDispensingFuelRequest, verifyFuelRequest } from "../controllers/station-operator.controller"
-import { getStationSettings, updateQueueSettings } from "../controllers/station-settings.controller"
-import { getStationTraffic, updateManualTraffic } from "../controllers/station-traffic.controller"
-import { getStationTransactionById, getStationTransactions, getTransactionSummary } from "../controllers/station-transaction.controller"
+import { authMiddleware } from "../../../middlewares/auth.middleware";
 
-const router = Router()
+import {
+  requirePermission,
+  requireStationAccess,
+} from "../../../middlewares/authorization.middleware";
 
-// ================= CREATE =================
+import {
+  PERMISSIONS,
+} from "../../../middlewares/authorization.middleware";
+
+import { validate } from "../../../middlewares/validate.middleware";
+
+import {
+  createStationSchema,
+  updateStationSchema,
+} from "../../../schemas/stations.schema";
+
+import upload from "../../../middlewares/upload.middleware";
+
+import {
+  createStationStaffSchema,
+  updateStaffPasswordSchema,
+  updateStaffStatusSchema,
+} from "../../../schemas/staff.schema";
+
+import {
+  createStationStaff,
+  getStationStaff,
+  getStationStaffById,
+  updateStaffPassword,
+  updateStaffProfile,
+  updateStaffStatus,
+} from "../controllers/staff.controller";
+
+import {
+  approveFuelRequest,
+  cancelFuelRequest,
+  completeDispensingFuelRequest,
+  getCurrentStationFuelRequest,
+  getRejectionReasons,
+  getStationFuelRequestById,
+  getStationFuelRequests,
+  rejectFuelRequest,
+  startDispensingFuelRequest,
+  verifyFuelRequest,
+} from "../controllers/station-operator.controller";
+
+import {
+  getStationSettings,
+  updateQueueSettings,
+} from "../controllers/station-settings.controller";
+
+import {
+  getStationTraffic,
+  updateManualTraffic,
+} from "../controllers/station-traffic.controller";
+
+import {
+  getStationTransactionById,
+  getStationTransactions,
+  getTransactionSummary,
+} from "../controllers/station-transaction.controller";
+
+const router = Router();
+
+/*
+|--------------------------------------------------------------------------
+| STATION AUTHORIZATION MODEL
+|--------------------------------------------------------------------------
+|
+| Authentication:
+|
+|   authMiddleware
+|
+| Capability:
+|
+|   requirePermission(...)
+|
+| Resource ownership:
+|
+|   requireStationAccess("id")
+|
+| Nested resources:
+|
+|   Controller/service must additionally verify that:
+|
+|   tank.stationId === req.params.id
+|   pump.stationId === req.params.id
+|   nozzle.stationId === req.params.id
+|   staff.stationId === req.params.id
+|   transaction.stationId === req.params.id
+|   fuelRequest.stationId === req.user.stationId
+|
+|--------------------------------------------------------------------------
+*/
+
+
+// =====================================================
+// CREATE STATION
+// =====================================================
+//
+// Global administrative operation.
+//
+// =====================================================
+
 router.post(
   "/",
-  authMiddleware,
-  upload.single("image"),
-  validate(createStationSchema),
-  createStation
-)
 
-// ================= UPDATE =================
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_CREATE
+  ),
+
+  upload.single("image"),
+
+  validate(createStationSchema),
+
+  createStation
+);
+
+
+// =====================================================
+// UPDATE STATION
+// =====================================================
+
 router.put(
   "/:id",
+
   authMiddleware,
-  upload .single("image"),
+
+  requirePermission(
+    PERMISSIONS.STATION_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  upload.single("image"),
+
   validate(updateStationSchema),
+
   updateStation
-)
-
-// ================= GET MANAGERS =================
-router.get("/managers", authMiddleware, getManagers)
-
-// ================= READ =================
-router.get("/", authMiddleware, getStations)
-
-router.get("/:id", authMiddleware, getStationById)
+);
 
 
-// ================= ASSIGN MANAGER =================
+// =====================================================
+// GET MANAGERS
+// =====================================================
+
+router.get(
+  "/managers",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_VIEW
+  ),
+
+  getManagers
+);
+
+
+// =====================================================
+// GET ALL STATIONS
+// =====================================================
+
+router.get(
+  "/",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_VIEW
+  ),
+
+  getStations
+);
+
+
+// =====================================================
+// GET SINGLE STATION
+// =====================================================
+
+router.get(
+  "/:id",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationById
+);
+
+
+// =====================================================
+// ASSIGN MANAGER
+// =====================================================
+
 router.patch(
   "/:id/assign-manager",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_ASSIGN_MANAGER
+  ),
+
+  requireStationAccess("id"),
+
   assignManager
-)
+);
 
 
-// ================= 🔥 FUEL MANAGEMENT (NEW CORE FEATURE) =================
+// =====================================================
+// STATION FUEL
+// =====================================================
+
 router.patch(
   "/:id/fuel",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
   updateStationFuel
-)
+);
+
+
+// =====================================================
+// STATION FUEL TYPES
+// =====================================================
 
 router.get(
   "/:id/fuel-types",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_TYPE_VIEW
+  ),
+
+  requireStationAccess("id"),
+
   getStationFuelTypes
-)
+);
+
+
+// =====================================================
+// TANKS
+// =====================================================
 
 router.post(
   "/:id/tanks",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TANK_CREATE
+  ),
+
+  requireStationAccess("id"),
+
   createTank
-)
+);
+
+
 router.post(
   "/:id/tanks/:tankId/refill",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TANK_REFILL
+  ),
+
+  requireStationAccess("id"),
+
   refillTank
-)
+);
+
+
 router.post(
   "/:id/tanks/:tankId/adjust",
-  authMiddleware,
-  adjustTankLevel
-)
 
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TANK_ADJUST
+  ),
+
+  requireStationAccess("id"),
+
+  adjustTankLevel
+);
+
+
+// =====================================================
+// FUEL CONFIGURATION
+// =====================================================
 
 router.get(
   "/:id/fuel-config",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_PRICING_VIEW
+  ),
+
+  requireStationAccess("id"),
+
   getStationFuelConfig
 );
 
+
 router.patch(
   "/:id/fuel-config",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_PRICING_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
   updateStationFuelConfig
 );
 
 
-// ================= 🧾 AUDIT LOGS =================
+// =====================================================
+// AUDIT LOGS
+// =====================================================
 
 router.get(
   "/:id/audit-logs",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.AUDIT_LOG_VIEW
+  ),
+
+  requireStationAccess("id"),
+
   getStationAuditLogs
-)
+);
 
-// ================= 🚀 DISPENSERS (PUMPS) =================
 
-// GET all pumps for a station
+// =====================================================
+// DISPENSERS / PUMPS
+// =====================================================
+
 router.get(
   "/:id/pumps",
-  authMiddleware,
-  getDispensersByStation
-)
 
-// CREATE pump
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.PUMP_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getDispensersByStation
+);
+
+
 router.post(
   "/:id/pumps",
-  authMiddleware,
-  createDispenser
-)
 
-// TOGGLE pump status
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.PUMP_CREATE
+  ),
+
+  requireStationAccess("id"),
+
+  createDispenser
+);
+
+
 router.patch(
   "/:id/pumps/:pumpId/toggle",
+
   authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.PUMP_STATUS_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
   toggleDispenserStatus
-)
-
-// ================= 🚀 NOZZLES =================
-
-// ADD nozzle to pump
-router.post(
-  "/:id/pumps/:pumpId/nozzles",
-  authMiddleware,
-  addNozzle
-)
-
-// TOGGLE nozzle status
-router.patch(
-  "/:id/pumps/:pumpId/nozzles/:nozzleId/toggle",
-  authMiddleware,
-  toggleNozzleStatus
-)
-
-router.get(
-  "/:id/nozzles",
-  authMiddleware,
-  getStationNozzles
-)
-
-
-
-// ================= 👷 STATION STAFF MANAGEMENT =================
-
-// GET all staff for a station
-router.get(
-  "/:id/staff",
-  authMiddleware,
-  getStationStaff
-)
-
-// CREATE staff (pump attendant)
-router.post(
-  "/:id/staff",
-  authMiddleware,
-  validate(createStationStaffSchema),
-  createStationStaff
-)
-
-// UPDATE staff profile
-router.patch(
-  "/:id/staff/:userId",
-  authMiddleware,
-  updateStaffProfile
-)
-
-// UPDATE staff status (NO DELETE SYSTEM)
-router.patch(
-  "/:id/staff/:userId/status",
-  authMiddleware,
-  validate(updateStaffStatusSchema),
-  updateStaffStatus
-)
-
-// UPDATE staff password (SECURITY DOMAIN)
-router.patch(
-  "/:id/staff/:userId/password",
-  authMiddleware,
-  validate(updateStaffPasswordSchema),
-  updateStaffPassword
-)
-
-// OPTIONAL: get single staff member
-router.get(
-  "/:id/staff/:userId",
-  authMiddleware,
-  getStationStaffById
-)
-
-
-// now here manage the fuel transactions/request info also,fuel for stations
-// router.get(
-//   "/:id/fuel-transactions",
-//   authMiddleware,
-//   getStationStaffById
-// )
-
-
-// here work flow
-// 1.verifie
-// 2.reject
-// 3.approve
-// 4.assignNozzle
-// 5.dispense
-// 6.complate
-// 7.canclerequest
-
-
-
-// ================= 🚏 STATION OPERATOR =================
-
-// =====================================================
-// FUEL REQUESTS
-// =====================================================
-
-// Get station fuel requests (filter, search, pagination)
-router.get(
-  "/station-operator/fuel-requests",
-  authMiddleware,
-  getStationFuelRequests
 );
 
-// Dropdown list
-router.get(
-  "/station-operator/rejection-reasons",
-  authMiddleware,
-  getRejectionReasons
-);
-
-
-// Get single fuel request details
-router.get(
-  "/station-operator/fuel-requests/:id",
-  authMiddleware,
-  getStationFuelRequestById
-);
-
-router.get(
-  "/station-operator/fuel-request/current",
-  authMiddleware,
-  getCurrentStationFuelRequest
-);
-
-// =====================================================
-// WORKFLOW ACTIONS
-// =====================================================
-
-// Verify request
-router.patch(
-  "/station-operator/fuel-requests/:id/verify",
-  authMiddleware,
-  verifyFuelRequest
-);
-
-// Reject request
-router.patch(
-  "/station-operator/fuel-requests/:id/reject",
-  authMiddleware,
-  rejectFuelRequest
-);
-
-// Approve request
-router.patch(
-  "/station-operator/fuel-requests/:id/approve",
-  authMiddleware,
-  approveFuelRequest
-);
-
-// Start dispensing request
-router.patch(
-  "/station-operator/fuel-requests/:id/start-dispensing",
-  authMiddleware,
-  startDispensingFuelRequest
-);
-
-// Complete dispensing request
-router.patch(
-  "/station-operator/fuel-requests/:id/complete",
-  authMiddleware,
-  completeDispensingFuelRequest
-);
-
-
-// Cancel request
-router.patch(
-  "/station-operator/fuel-requests/:id/cancel",
-  authMiddleware,
-  cancelFuelRequest
-);
-
-
-// ================================
-// ⚙️ STATION SETTINGS
-// ================================
-
-
-// Get station settings + global limits
-router.get(
-  "/:id/settings",
-  authMiddleware,
-  getStationSettings
-);
-
-
-
-// Update station queue configuration
-router.patch(
-  "/:id/settings",
-  authMiddleware,
-  updateQueueSettings
-);
-
-
-
-
-
-
-// ================================
-// 🚦 STATION TRAFFIC
-// ================================
-
-
-// Get current AI/manual traffic status
-router.get(
-  "/:id/traffic",
-  authMiddleware,
-  getStationTraffic
-);
-
-
-
-// Manual traffic override
-router.patch(
-  "/:id/traffic/manual",
-  authMiddleware,
-  updateManualTraffic
-);
-
-
-// ================================
-// ⛽ STATION FUEL TRANSACTIONS
-// ================================
-
-
-// Dashboard summary
-// total transactions
-// total liters
-// revenue
-// organization fuel
-// normal fuel
-
-router.get(
-  "/:id/fuel-transactions/summary",
-  authMiddleware,
-  getTransactionSummary
-)
-
-// Transaction list
-// filters:
-// type
-// fuelType
-// attendant
-// nozzle
-// paymentStatus
-// date range
-router.get(
-  "/:id/fuel-transactions",
-  authMiddleware,
-  getStationTransactions
-)
-
-
-// Single transaction details
-router.get(
-  "/:id/fuel-transactions/:transactionId",
-  authMiddleware,
-  getStationTransactionById
-)
-
-
-
-
-
-export default router
-
-
-
-// Start dispensing
-// router.patch(
-//   "/station-operator/fuel-requests/:id/start-dispensing",
-//   authMiddleware,
-//   startFuelDispensing
-// );
-
-// // Complete dispensing
-// router.patch(
-//   "/station-operator/fuel-requests/:id/complete",
-//   authMiddleware,
-//   completeFuelDispensing
-// );
-
-// =====================================================
-// REJECTION REASONS
-// =====================================================
 
 // =====================================================
 // NOZZLES
 // =====================================================
 
-// Available nozzles for station
-// router.get(
-//   "/station-operator/nozzles",
-//   authMiddleware,
-//   getStationNozzles
-// );
+router.post(
+  "/:id/pumps/:pumpId/nozzles",
 
-// Available nozzles only
-// router.get(
-//   "/station-operator/nozzles/available",
-//   authMiddleware,
-//   getAvailableNozzles
-// );
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.NOZZLE_CREATE
+  ),
+
+  requireStationAccess("id"),
+
+  addNozzle
+);
+
+
+router.patch(
+  "/:id/pumps/:pumpId/nozzles/:nozzleId/toggle",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.NOZZLE_STATUS_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  toggleNozzleStatus
+);
+
+
+router.get(
+  "/:id/nozzles",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.NOZZLE_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationNozzles
+);
+
 
 // =====================================================
-// DASHBOARD
+// STATION STAFF
 // =====================================================
 
-// Dashboard KPIs
-// router.get(
-//   "/station-operator/dashboard",
-//   authMiddleware,
-//   getStationDashboard
-// );
+router.get(
+  "/:id/staff",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationStaff
+);
+
+
+router.post(
+  "/:id/staff",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_CREATE
+  ),
+
+  requireStationAccess("id"),
+
+  validate(createStationStaffSchema),
+
+  createStationStaff
+);
+
+
+router.patch(
+  "/:id/staff/:userId",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  updateStaffProfile
+);
+
+
+router.patch(
+  "/:id/staff/:userId/status",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_STATUS_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  validate(updateStaffStatusSchema),
+
+  updateStaffStatus
+);
+
+
+router.patch(
+  "/:id/staff/:userId/password",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_PASSWORD_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  validate(updateStaffPasswordSchema),
+
+  updateStaffPassword
+);
+
+
+router.get(
+  "/:id/staff/:userId",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STAFF_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationStaffById
+);
+
 
 // =====================================================
-// TRANSACTIONS
+// STATION OPERATOR
+// =====================================================
+//
+// These URLs don't contain stationId.
+//
+// Therefore requireStationAccess("id") cannot be used.
+//
+// IMPORTANT:
+// The controller/service must restrict the resource by
+// station.
+//
+// For station users:
+//
+// resource.stationId === req.user.stationId
+//
 // =====================================================
 
-// // Fuel transactions
-// router.get(
-//   "/station-operator/transactions",
-//   authMiddleware,
-//   getStationTransactions
-// );
+router.get(
+  "/station-operator/fuel-requests",
 
-// // Single transaction
-// router.get(
-//   "/station-operator/transactions/:id",
-//   authMiddleware,
-//   getStationTransactionById
-// );
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_VIEW
+  ),
+
+  getStationFuelRequests
+);
 
 
+router.get(
+  "/station-operator/rejection-reasons",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_REJECT
+  ),
+
+  getRejectionReasons
+);
 
 
+router.get(
+  "/station-operator/fuel-requests/:id",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_VIEW
+  ),
+
+  getStationFuelRequestById
+);
 
 
+router.get(
+  "/station-operator/fuel-request/current",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_VIEW
+  ),
+
+  getCurrentStationFuelRequest
+);
 
 
+// =====================================================
+// FUEL REQUEST WORKFLOW
+// =====================================================
+
+router.patch(
+  "/station-operator/fuel-requests/:id/verify",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_VERIFY
+  ),
+
+  verifyFuelRequest
+);
 
 
-// GET single fuel request (full details)
-// router.get(
-//   "/station-operator/fuel-requests/:requestId",
-//   authMiddleware,
-//   getStationFuelRequestById
-// )
+router.patch(
+  "/station-operator/fuel-requests/:id/reject",
 
-// // START processing fuel request (approve + begin dispensing)
-// router.post(
-//   "/station-operator/fuel-requests/:requestId/start",
-//   authMiddleware,
-//   startFuelRequest
-// )
+  authMiddleware,
 
-// // COMPLETE fuel dispensing
-// router.post(
-//   "/station-operator/fuel-requests/:requestId/complete",
-//   authMiddleware,
-//   completeFuelRequest
-// )
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_REJECT
+  ),
 
-// // REJECT fuel request
-// router.post(
-//   "/station-operator/fuel-requests/:requestId/reject",
-//   authMiddleware,
-//   rejectFuelRequest
-// )
+  rejectFuelRequest
+);
 
 
+router.patch(
+  "/station-operator/fuel-requests/:id/approve",
 
-/* =========================================================
-   QUEUE ZONE (AI CONFIG ONLY)
-========================================================= */
+  authMiddleware,
 
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_APPROVE
+  ),
 
-
-
-// ================= 🚦 TRAFFIC =================
-
-// GET current traffic state
-// router.get(
-//   "/:id/traffic",
-//   authMiddleware,
-//   getStationTraffic
-// )
-
-// // UPDATE traffic (AI or manual override)
-// router.patch(
-//   "/:id/traffic",
-//   authMiddleware,
-//   updateStationTraffic
-// )
-
-// // GET traffic history (analytics)
-// router.get(
-//   "/:id/traffic/history",
-//   authMiddleware,
-//   getTrafficHistory
-// )
+  approveFuelRequest
+);
 
 
-// ================= 🏢 STATION OVERRIDE PRICING =================
+router.patch(
+  "/station-operator/fuel-requests/:id/start-dispensing",
 
-// GET station fuel prices (override + fallback info)
-// router.get(
-//   "/:id/fuel-pricing",
-//   authMiddleware,
-//   getStationFuelPrice
-// )
+  authMiddleware,
 
-// // SET override price for station + fuel type
-// router.post(
-//   "/:id/fuel-pricing",
-//   authMiddleware,
-//   setStationFuelPrice
-// )
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_START
+  ),
 
-// // DISABLE override (fallback to city price)
-// router.delete(
-//   "/:id/fuel-pricing/:fuelTypeId",
-//   authMiddleware,
-//   disableStationFuelOverride
-// )
+  startDispensingFuelRequest
+);
 
 
-// here the station camera , station settings , station trafic
+router.patch(
+  "/station-operator/fuel-requests/:id/complete",
 
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_COMPLETE
+  ),
+
+  completeDispensingFuelRequest
+);
+
+
+router.patch(
+  "/station-operator/fuel-requests/:id/cancel",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.FUEL_REQUEST_CANCEL
+  ),
+
+  cancelFuelRequest
+);
+
+
+// =====================================================
+// STATION SETTINGS
+// =====================================================
+
+router.get(
+  "/:id/settings",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_SETTINGS_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationSettings
+);
+
+
+router.patch(
+  "/:id/settings",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.STATION_SETTINGS_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  updateQueueSettings
+);
+
+
+// =====================================================
+// STATION TRAFFIC
+// =====================================================
+
+router.get(
+  "/:id/traffic",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TRAFFIC_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationTraffic
+);
+
+
+router.patch(
+  "/:id/traffic/manual",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TRAFFIC_UPDATE
+  ),
+
+  requireStationAccess("id"),
+
+  updateManualTraffic
+);
+
+
+// =====================================================
+// STATION TRANSACTIONS
+// =====================================================
+
+router.get(
+  "/:id/fuel-transactions/summary",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TRANSACTION_SUMMARY_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getTransactionSummary
+);
+
+
+router.get(
+  "/:id/fuel-transactions",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TRANSACTION_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationTransactions
+);
+
+
+router.get(
+  "/:id/fuel-transactions/:transactionId",
+
+  authMiddleware,
+
+  requirePermission(
+    PERMISSIONS.TRANSACTION_VIEW
+  ),
+
+  requireStationAccess("id"),
+
+  getStationTransactionById
+);
+
+
+export default router;
