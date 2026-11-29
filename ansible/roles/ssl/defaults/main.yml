@@ -1,0 +1,108 @@
+
+---
+# ============================================================
+# FUEL API - SHARED NGINX GATEWAY SSL DEFAULTS
+# ============================================================
+
+# ------------------------------------------------------------
+# 1. Certificate identity
+# ------------------------------------------------------------
+
+ssl_certificate_ip: "196.190.216.31"
+ssl_certificate_name: "{{ ssl_certificate_ip }}"
+
+ssl_email: "awolabdulbaasit143@gmail.com"
+
+# ------------------------------------------------------------
+# 2. Certificate environment
+# ------------------------------------------------------------
+
+ssl_certbot_staging: false
+ssl_certbot_profile: "shortlived"
+ssl_certbot_min_version: "5.4.0"
+
+# ------------------------------------------------------------
+# 3. Let's Encrypt ACME servers
+# ------------------------------------------------------------
+
+ssl_certbot_staging_server: >-
+  https://acme-staging-v02.api.letsencrypt.org/directory
+
+ssl_certbot_production_server: >-
+  https://acme-v02.api.letsencrypt.org/directory
+
+# ------------------------------------------------------------
+# 4. Persistent certificate storage
+# ------------------------------------------------------------
+
+ssl_base_dir: "/opt/fuel-api/gateway/certificates"
+
+ssl_webroot_dir: "/opt/fuel-api/gateway/acme-webroot"
+
+ssl_config_dir: "{{ ssl_base_dir }}/conf"
+
+ssl_certbot_effective_config_dir: "{{ ssl_config_dir }}"
+
+ssl_certificate_live_dir: >-
+  {{ ssl_certbot_effective_config_dir }}/live/{{ ssl_certificate_name }}
+
+ssl_certificate_fullchain: "{{ ssl_certificate_live_dir }}/fullchain.pem"
+
+ssl_certificate_private_key: "{{ ssl_certificate_live_dir }}/privkey.pem"
+
+# ------------------------------------------------------------
+# 5. Directory ownership and permissions
+# ------------------------------------------------------------
+
+ssl_owner: "root"
+ssl_group: "root"
+
+ssl_config_owner: "root"
+ssl_config_group: "root"
+
+# ------------------------------------------------------------
+# 6. Certbot Snap installation
+# ------------------------------------------------------------
+
+ssl_certbot_snap_name: "certbot"
+ssl_certbot_snap_channel: "latest/stable"
+ssl_certbot_binary: "/snap/bin/certbot"
+
+# ------------------------------------------------------------
+# 7. Certbot working and log directories
+# ------------------------------------------------------------
+
+ssl_certbot_work_dir: "/var/lib/letsencrypt"
+ssl_certbot_logs_dir: "/var/log/letsencrypt"
+
+# ------------------------------------------------------------
+# 8. Automatic certificate renewal
+# ------------------------------------------------------------
+
+ssl_certbot_service: "fuel-api-certbot-renew.service"
+ssl_certbot_timer: "fuel-api-certbot-renew.timer"
+
+# Twice daily: short-lived certificates require reliable renewal.
+ssl_certbot_renewal_calendar: "*-*-* 00,12:00:00"
+ssl_certbot_renewal_random_delay: "1h"
+
+ssl_certbot_deploy_hook: "/usr/local/sbin/fuel-api-certbot-deploy-hook"
+
+# ------------------------------------------------------------
+# 9. Legacy Certbot renewal timers
+# ------------------------------------------------------------
+
+ssl_disable_apt_certbot_timer: true
+ssl_disable_snap_certbot_timer: true
+
+# ------------------------------------------------------------
+# 10. Shared Nginx gateway
+# ------------------------------------------------------------
+
+ssl_gateway_compose_project: "fuel-gateway"
+
+ssl_gateway_compose_file: "/opt/fuel-api/gateway/docker-compose.yml"
+
+ssl_gateway_service: "nginx"
+
+# The container name is discovered dynamically from Compose.

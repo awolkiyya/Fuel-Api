@@ -1,0 +1,8 @@
+---
+- name: Clean Docker resources on Fuel API server
+  hosts: fuel_api
+  become: true
+  gather_facts: true
+
+  roles:
+    - docker_cleanup

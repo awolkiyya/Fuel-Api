@@ -1,0 +1,69 @@
+---
+# ==========================================================
+# 1. SHARED SERVER INFRASTRUCTURE
+# ==========================================================
+
+- name: Provision shared Fuel API infrastructure
+  hosts: production
+  become: true
+  gather_facts: true
+
+  roles:
+    - common
+    - security
+    - firewall
+    - docker
+
+    - role: directories
+      tags:
+        - directories
+
+    - monitoring
+
+    # Deploy and start the shared Nginx gateway first.
+    - role: gateway
+      tags:
+        - gateway
+
+    # Configure SSL once for the shared gateway.
+    - role: ssl
+      tags:
+        - ssl
+
+
+# ==========================================================
+# 2. PRODUCTION ENVIRONMENT
+# ==========================================================
+
+- name: Provision Fuel API production environment
+  hosts: production
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: postgres_backup
+      tags:
+        - postgres_backup
+
+    - role: fuel_api_runtime
+      tags:
+        - fuel_api_runtime
+
+
+# ==========================================================
+# 3. STAGING ENVIRONMENT
+# ==========================================================
+
+- name: Provision Fuel API staging environment
+  hosts: staging
+  become: true
+  gather_facts: false
+
+  roles:
+    - role: postgres_backup
+      tags:
+        - postgres_backup
+
+    - role: fuel_api_runtime
+      tags:
+        - fuel_api_runtime

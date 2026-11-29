@@ -1,0 +1,28 @@
+---
+- name: Install Sysstat monitoring package
+  ansible.builtin.apt:
+    name: sysstat
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable Sysstat data collection
+  ansible.builtin.lineinfile:
+    path: /etc/default/sysstat
+    regexp: '^ENABLED='
+    line: 'ENABLED="true"'
+    create: false
+    backup: true
+  notify: Restart Sysstat timers
+
+- name: Enable Sysstat collection timer
+  ansible.builtin.systemd:
+    name: sysstat-collect.timer
+    enabled: true
+    state: started
+
+- name: Enable Sysstat summary timer
+  ansible.builtin.systemd:
+    name: sysstat-summary.timer
+    enabled: true
+    state: started

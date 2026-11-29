@@ -1,0 +1,8 @@
+---
+- name: Restart Sysstat timers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - sysstat-collect.timer
+    - sysstat-summary.timer

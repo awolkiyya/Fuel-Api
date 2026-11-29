@@ -1,0 +1,99 @@
+---
+# ==========================================================
+# FUEL API - POSTGRESQL BACKUP DEFAULT CONFIGURATION
+# ==========================================================
+
+# Backup disabled unless explicitly enabled per environment.
+backup_enabled: false
+
+# ----------------------------------------------------------
+# DOCKER COMPOSE CONFIGURATION
+# ----------------------------------------------------------
+
+backup_project_dir: ""
+backup_compose_project: ""
+backup_compose_file: ""
+backup_compose_override_file: ""
+backup_env_file: ""
+
+# ----------------------------------------------------------
+# POSTGRESQL CONFIGURATION
+# ----------------------------------------------------------
+
+backup_postgres_service: postgres
+
+# ----------------------------------------------------------
+# BACKUP STORAGE
+# ----------------------------------------------------------
+
+backup_root_dir: ""
+backup_postgres_dir: ""
+
+backup_owner: root
+backup_group: root
+
+backup_directory_mode: "0700"
+backup_file_mode: "0600"
+
+# ----------------------------------------------------------
+# BACKUP SCHEDULE
+# ----------------------------------------------------------
+
+backup_schedule_minute: "0"
+backup_schedule_hour: "1"
+backup_schedule_day: "*"
+backup_schedule_month: "*"
+backup_schedule_weekday: "*"
+
+# ----------------------------------------------------------
+# BACKUP RETENTION
+# ----------------------------------------------------------
+
+backup_retention_days: 30
+
+# ----------------------------------------------------------
+# BACKUP SCRIPT
+# ----------------------------------------------------------
+
+backup_script_path: /usr/local/sbin/fuel-api-postgresql-backup
+
+# ----------------------------------------------------------
+# RESTRICTED SUDO CONFIGURATION
+# ----------------------------------------------------------
+
+backup_sudo_enabled: false
+backup_sudo_manage: false
+
+backup_sudo_user: oiadmin
+backup_sudoers_file: /etc/sudoers.d/fuel-api-backup
+
+# ----------------------------------------------------------
+# LOGGING
+# ----------------------------------------------------------
+
+backup_log_file: /var/log/fuel-api-postgresql-backup.log
+
+# ----------------------------------------------------------
+# LOCK FILE
+# ----------------------------------------------------------
+
+backup_lock_file: /var/lock/fuel-api-postgresql-backup.lock
+
+# ----------------------------------------------------------
+# CRON
+# ----------------------------------------------------------
+
+backup_cron_job_name: fuel-api-postgresql-backup
+backup_cron_user: root
+
+# ----------------------------------------------------------
+# REQUIRED SYSTEM PACKAGES
+# ----------------------------------------------------------
+
+backup_packages:
+  - cron
+  - util-linux
+  - coreutils
+  - findutils
+  - grep
+  - gawk

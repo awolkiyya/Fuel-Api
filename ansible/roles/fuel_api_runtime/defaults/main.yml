@@ -1,0 +1,42 @@
+---
+# ==========================================================
+# FUEL API RUNTIME CONFIGURATION
+# ==========================================================
+
+fuel_api_runtime_enabled: true
+
+# ==========================================================
+# DOCKER COMPOSE CONFIGURATION
+# ==========================================================
+
+fuel_api_runtime_project_dir: /opt/fuel-api/source
+fuel_api_runtime_project_name: ""
+
+fuel_api_runtime_compose_file: docker/compose.yml
+fuel_api_runtime_env_file: ""
+fuel_api_runtime_override_file: ""
+
+fuel_api_runtime_image: ""
+
+# ==========================================================
+# APPLICATION SERVICE
+# ==========================================================
+
+fuel_api_runtime_app_service: api
+
+fuel_api_runtime_app_wait_timeout: 180
+
+# ==========================================================
+# POSTGRESQL SERVICE
+# ==========================================================
+
+fuel_api_runtime_database_enabled: true
+fuel_api_runtime_database_service: postgres
+
+fuel_api_runtime_database_wait_timeout: 120
+
+# ==========================================================
+# VALIDATION
+# ==========================================================
+
+fuel_api_runtime_validate_compose: true

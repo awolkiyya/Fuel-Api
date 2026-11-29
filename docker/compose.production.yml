@@ -1,0 +1,65 @@
+# =========================================================
+# FUEL API - PRODUCTION DOCKER COMPOSE
+# =========================================================
+
+services:
+
+  # =======================================================
+  # PRODUCTION API
+  # =======================================================
+
+  api:
+    image: fuel-api:production
+
+    env_file:
+      - /opt/fuel-api/.env.production
+
+    environment:
+      NODE_ENV: production
+      TZ: Africa/Addis_Ababa
+
+
+  # =======================================================
+  # PRODUCTION POSTGRESQL
+  # =======================================================
+
+  postgres:
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+
+
+  # =======================================================
+  # PRODUCTION NGINX
+  # =======================================================
+
+  nginx:
+    volumes:
+      - ../nginx/production.conf:/etc/nginx/conf.d/default.conf:ro
+
+    networks:
+      backend: {}
+
+      gateway:
+        aliases:
+          - fuel-production
+
+
+  # =======================================================
+  # PRODUCTION PRISMA STUDIO
+  # =======================================================
+
+  prisma-studio:
+    env_file:
+      - /opt/fuel-api/.env.production
+
+
+# =========================================================
+# EXTERNAL PRODUCTION GATEWAY NETWORK
+# =========================================================
+
+networks:
+  gateway:
+    external: true
+    name: fuel-production-gateway

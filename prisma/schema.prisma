@@ -223,6 +223,135 @@ enum VehicleOwnershipStatus {
 
 
 
+enum OrganizationalUnitType {
+  CITY
+  SUBCITY
+  WEREDA
+}
+
+// ============================================================
+// ROLE AND PERMISSION MANAGEMENT (RBAC)
+// ============================================================
+
+model Role {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  displayName String
+  description String?
+  isSystem    Boolean @default(false)
+  isActive    Boolean @default(true)
+
+  permissions RolePermission[]
+  users       UserRoleAssignment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+model Permission {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  module      String
+  action      String
+  displayName String
+  description String?
+  isActive    Boolean @default(true)
+
+  roles RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([module])
+  @@index([action])
+  @@index([isActive])
+}
+
+model RolePermission {
+  id String @id @default(uuid())
+
+  roleId       String
+  role         Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+model UserRoleAssignment {
+  id String @id @default(uuid())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  roleId String
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+// ============================================================
+// ORGANIZATIONAL HIERARCHY
+// CITY -> SUBCITY -> WEREDA
+// ============================================================
+
+model OrganizationalUnit {
+  id   String                 @id @default(uuid())
+  name String
+  code String                 @unique
+  type OrganizationalUnitType
+
+  // Self-referencing hierarchy
+  parentId String?
+  parent   OrganizationalUnit?  @relation("OrganizationalHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children OrganizationalUnit[] @relation("OrganizationalHierarchy")
+
+  // Related records
+  userScopes UserScope[]
+  stations   Station[]
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([type])
+  @@index([isActive])
+}
+
+// ============================================================
+// USER ORGANIZATIONAL ACCESS SCOPE
+// ============================================================
+
+model UserScope {
+  id                   String @id @default(uuid())
+  userId               String
+  organizationalUnitId String
+
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationalUnit OrganizationalUnit @relation(fields: [organizationalUnitId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, organizationalUnitId])
+  @@index([userId])
+  @@index([organizationalUnitId])
+}
+
+
+
 
 model User {
   id            String  @id @default(uuid())
@@ -258,6 +387,12 @@ model User {
 
   businessLicense BusinessLicense?
 
+   // Dynamic RBAC relations
+  roleAssignments UserRoleAssignment[]
+
+  // Organizational access scope
+  organizationalScopes UserScope[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -270,6 +405,8 @@ model User {
 
 
 }
+
+
 
 
 
@@ -603,6 +740,10 @@ model Station {
   transactions      Transaction[]
   cameras           Camera[]
   stationFuelPrices StationFuelPrice[]
+  organizationalUnitId String?
+  organizationalUnit   OrganizationalUnit? @relation(fields: [organizationalUnitId], references: [id], onDelete: SetNull)
+
+  @@index([organizationalUnitId])
 }
 
 model StationFuelType {
@@ -1063,8 +1204,6 @@ model Notification {
   createdAt DateTime @default(now())
 }
 
-
-
 model Transaction {
 
   id String @id @default(uuid())
@@ -1360,6 +1499,9 @@ model FuelQuota {
 
   @@index([startDate, endDate])
 }
+
+
+
 
 
 

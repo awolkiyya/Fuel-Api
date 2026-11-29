@@ -1,0 +1,41 @@
+---
+- name: Validate application health-check configuration
+  ansible.builtin.assert:
+    that:
+      - monitoring_health_check_urls | length > 0
+      - item.name is defined
+      - item.url is defined
+      - item.expected_status is defined
+      - item.expected_status | int >= 100
+      - item.expected_status | int <= 599
+    fail_msg: "Application health checks require a name, URL and valid expected HTTP status."
+  loop: "{{ monitoring_health_check_urls }}"
+  loop_control:
+    label: "{{ item.name | default('unnamed') }}"
+
+- name: Check application HTTP health
+  ansible.builtin.uri:
+    url: "{{ item.url }}"
+    method: GET
+    status_code: "{{ item.expected_status | int }}"
+    return_content: false
+    timeout: 10
+  loop: "{{ monitoring_health_check_urls }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: monitoring_application_health
+  failed_when: false
+  changed_when: false
+
+- name: Report application health results
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.item.name }}:
+      {% if item.status | default(0) | int == item.item.expected_status | int %}
+      HEALTHY (HTTP {{ item.status }})
+      {% else %}
+      UNHEALTHY (HTTP {{ item.status | default('unreachable') }})
+      {% endif %}
+  loop: "{{ monitoring_application_health.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

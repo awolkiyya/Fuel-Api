@@ -1,13 +1,22 @@
+
+import "dotenv/config";
+
 import {
   PrismaClient,
   UserRole,
   UserStatus,
   Gender,
 } from "@prisma/client";
+
 import bcrypt from "bcrypt";
 
-import { seedVehicles } from "./vehicles.seed";
 import { seedRejectionReasons } from "./rejectionReason.seed";
+import { seedOrganizationalUnits } from "./organizationalUnit.seeder";
+import { seedPermissions } from "./permissions.seed";
+import { seedRoles } from "./roles.seed";
+
+// Optional sample data:
+// import { seedVehicles } from "./vehicles.seed";
 
 const prisma = new PrismaClient();
 
@@ -15,20 +24,54 @@ async function main() {
   const adminEmail = "admin@system.com";
   const adminPhone = "0900000000";
 
-  console.log("🌱 Seeding started...");
+  console.log("🌱 Database seeding started...");
 
   // =====================================================
-  // ADMIN
+  // 1. ORGANIZATIONAL UNITS
   // =====================================================
 
-  let admin = await prisma.user.findFirst({
+  console.log("🏢 Seeding organizational units...");
+
+  await seedOrganizationalUnits();
+
+  // =====================================================
+  // 2. PERMISSIONS
+  // =====================================================
+
+  console.log("🔐 Seeding permissions...");
+
+  await seedPermissions();
+
+  // =====================================================
+  // 3. SUPER ADMIN ROLE
+  // =====================================================
+
+  console.log("👥 Seeding SUPER_ADMIN role...");
+
+  await seedRoles();
+
+  // =====================================================
+  // 4. SYSTEM ADMINISTRATOR
+  // =====================================================
+
+  console.log("👤 Checking system administrator...");
+
+  let admin = await prisma.user.findUnique({
     where: {
-      role: UserRole.admin,
+      email: adminEmail,
     },
   });
 
   if (!admin) {
-    const hashedPassword = await bcrypt.hash("Admin@12345", 10);
+    const initialPassword = process.env.ADMIN_INITIAL_PASSWORD;
+
+    if (!initialPassword) {
+      throw new Error(
+        "ADMIN_INITIAL_PASSWORD environment variable is required."
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(initialPassword, 10);
 
     admin = await prisma.user.create({
       data: {
@@ -43,30 +86,71 @@ async function main() {
       },
     });
 
-    console.log("✅ Admin created");
+    console.log("✅ System administrator created.");
   } else {
-    console.log("ℹ️ Admin already exists");
+    console.log("ℹ️ System administrator already exists.");
   }
 
   // =====================================================
-  // MASTER DATA
+  // 5. ASSIGN SUPER ADMIN ROLE
   // =====================================================
+
+  console.log("🔑 Assigning SUPER_ADMIN role...");
+
+  const superAdminRole = await prisma.role.findUnique({
+    where: {
+      name: "SUPER_ADMIN",
+    },
+  });
+
+  if (!superAdminRole) {
+    throw new Error(
+      "SUPER_ADMIN role not found. Check the roles seeder."
+    );
+  }
+
+  await prisma.userRoleAssignment.upsert({
+    where: {
+      userId_roleId: {
+        userId: admin.id,
+        roleId: superAdminRole.id,
+      },
+    },
+    update: {},
+    create: {
+      userId: admin.id,
+      roleId: superAdminRole.id,
+      assignedBy: "SYSTEM",
+    },
+  });
+
+  console.log("✅ SUPER_ADMIN role assigned.");
+
+  // =====================================================
+  // 6. MASTER DATA
+  // =====================================================
+
+  console.log("📋 Seeding master data...");
 
   await seedRejectionReasons();
 
   // =====================================================
-  // SAMPLE DATA (OPTIONAL)
+  // 7. OPTIONAL SAMPLE DATA
   // =====================================================
 
   // await seedVehicles(admin.id);
+
+  // =====================================================
+  // COMPLETED
+  // =====================================================
 
   console.log("✅ Database seeded successfully.");
 }
 
 main()
-  .catch((e) => {
-    console.error("❌ Seed error:", e);
-    process.exit(1);
+  .catch((error) => {
+    console.error("❌ Database seeding failed:", error);
+    process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();

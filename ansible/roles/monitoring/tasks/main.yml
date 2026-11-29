@@ -1,0 +1,34 @@
+---
+- name: Validate monitoring configuration
+  ansible.builtin.assert:
+    that:
+      - monitoring_disk_warning_threshold | int >= 0
+      - monitoring_disk_critical_threshold | int <= 100
+      - monitoring_disk_warning_threshold | int < monitoring_disk_critical_threshold | int
+      - monitoring_health_check_urls is sequence
+      - monitoring_health_check_urls is not string
+    fail_msg: "Invalid monitoring configuration."
+
+- name: Configure host resource monitoring
+  ansible.builtin.include_tasks: sysstat.yml
+  when:
+    - monitoring_enabled | bool
+    - monitoring_sysstat_enabled | bool
+
+- name: Include disk-space monitoring
+  ansible.builtin.include_tasks: disk.yml
+  when:
+    - monitoring_enabled | bool
+    - monitoring_disk_enabled | bool
+
+- name: Include Docker monitoring
+  ansible.builtin.include_tasks: docker.yml
+  when:
+    - monitoring_enabled | bool
+    - monitoring_docker_enabled | bool
+
+- name: Include application health monitoring
+  ansible.builtin.include_tasks: application.yml
+  when:
+    - monitoring_enabled | bool
+    - monitoring_application_health_enabled | bool

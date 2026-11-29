@@ -1,0 +1,200 @@
+---
+# ==========================================================
+# VALIDATE RUNTIME CONFIGURATION
+# ==========================================================
+
+- name: Validate Fuel API runtime configuration
+  ansible.builtin.assert:
+    that:
+      - fuel_api_runtime_project_dir | length > 0
+      - fuel_api_runtime_project_name | length > 0
+      - fuel_api_runtime_compose_file | length > 0
+      - fuel_api_runtime_env_file | length > 0
+      - fuel_api_runtime_override_file | length > 0
+      - fuel_api_runtime_image | length > 0
+      - fuel_api_runtime_app_service | length > 0
+      - >-
+        not (fuel_api_runtime_database_enabled | bool) or
+        fuel_api_runtime_database_service | length > 0
+      - fuel_api_runtime_app_service != fuel_api_runtime_database_service
+    fail_msg: >-
+      Fuel API runtime configuration is incomplete or contains
+      conflicting Docker Compose service names.
+  when: fuel_api_runtime_enabled | bool
+
+
+# ==========================================================
+# VALIDATE PROJECT DIRECTORY
+# ==========================================================
+
+- name: Check Fuel API project directory
+  ansible.builtin.stat:
+    path: "{{ fuel_api_runtime_project_dir }}"
+  register: fuel_api_runtime_project_stat
+  when: fuel_api_runtime_enabled | bool
+
+- name: Verify Fuel API project directory
+  ansible.builtin.assert:
+    that:
+      - fuel_api_runtime_project_stat.stat.exists
+      - fuel_api_runtime_project_stat.stat.isdir
+    fail_msg: "Fuel API project directory does not exist."
+  when: fuel_api_runtime_enabled | bool
+
+
+# ==========================================================
+# VALIDATE ENVIRONMENT FILE
+# ==========================================================
+
+- name: Check Fuel API environment file
+  ansible.builtin.stat:
+    path: "{{ fuel_api_runtime_env_file }}"
+  register: fuel_api_runtime_env_stat
+  when: fuel_api_runtime_enabled | bool
+
+- name: Verify Fuel API environment file
+  ansible.builtin.assert:
+    that:
+      - fuel_api_runtime_env_stat.stat.exists
+      - fuel_api_runtime_env_stat.stat.isreg
+    fail_msg: "Fuel API environment file does not exist."
+  when: fuel_api_runtime_enabled | bool
+
+
+# ==========================================================
+# VALIDATE BASE COMPOSE FILE
+# ==========================================================
+
+- name: Check Fuel API base Compose file
+  ansible.builtin.stat:
+    path: >-
+      {{ fuel_api_runtime_project_dir }}/{{ fuel_api_runtime_compose_file }}
+  register: fuel_api_runtime_compose_stat
+  when: fuel_api_runtime_enabled | bool
+
+- name: Verify Fuel API base Compose file
+  ansible.builtin.assert:
+    that:
+      - fuel_api_runtime_compose_stat.stat.exists
+      - fuel_api_runtime_compose_stat.stat.isreg
+    fail_msg: "Fuel API base Compose file does not exist."
+  when: fuel_api_runtime_enabled | bool
+
+
+# ==========================================================
+# VALIDATE ENVIRONMENT OVERRIDE FILE
+# ==========================================================
+
+- name: Check Fuel API environment override file
+  ansible.builtin.stat:
+    path: >-
+      {{ fuel_api_runtime_project_dir }}/{{ fuel_api_runtime_override_file }}
+  register: fuel_api_runtime_override_stat
+  when: fuel_api_runtime_enabled | bool
+
+- name: Verify Fuel API environment override file
+  ansible.builtin.assert:
+    that:
+      - fuel_api_runtime_override_stat.stat.exists
+      - fuel_api_runtime_override_stat.stat.isreg
+    fail_msg: "Fuel API environment override file does not exist."
+  when: fuel_api_runtime_enabled | bool
+
+
+# ==========================================================
+# VALIDATE DOCKER COMPOSE CONFIGURATION
+# ==========================================================
+
+- name: Validate Fuel API Docker Compose configuration
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ fuel_api_runtime_project_name }}"
+      - --env-file
+      - "{{ fuel_api_runtime_env_file }}"
+      - -f
+      - "{{ fuel_api_runtime_compose_file }}"
+      - -f
+      - "{{ fuel_api_runtime_override_file }}"
+      - config
+      - --quiet
+    chdir: "{{ fuel_api_runtime_project_dir }}"
+  environment:
+    IMAGE: "{{ fuel_api_runtime_image }}"
+  changed_when: false
+  when:
+    - fuel_api_runtime_enabled | bool
+    - fuel_api_runtime_validate_compose | bool
+
+
+# ==========================================================
+# START / UPDATE POSTGRESQL
+# ==========================================================
+
+- name: Start or update Fuel API PostgreSQL service
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ fuel_api_runtime_project_name }}"
+      - --env-file
+      - "{{ fuel_api_runtime_env_file }}"
+      - -f
+      - "{{ fuel_api_runtime_compose_file }}"
+      - -f
+      - "{{ fuel_api_runtime_override_file }}"
+      - up
+      - -d
+      - --wait
+      - --wait-timeout
+      - "{{ fuel_api_runtime_database_wait_timeout | string }}"
+      - "{{ fuel_api_runtime_database_service }}"
+    chdir: "{{ fuel_api_runtime_project_dir }}"
+  environment:
+    IMAGE: "{{ fuel_api_runtime_image }}"
+  register: fuel_api_runtime_database_up_result
+  changed_when: >-
+    'Created' in fuel_api_runtime_database_up_result.stdout or
+    'Recreated' in fuel_api_runtime_database_up_result.stdout or
+    'Started' in fuel_api_runtime_database_up_result.stdout
+  when:
+    - fuel_api_runtime_enabled | bool
+    - fuel_api_runtime_database_enabled | bool
+
+
+# ==========================================================
+# START / UPDATE NODE.JS API
+# ==========================================================
+
+- name: Start or update Fuel API application
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ fuel_api_runtime_project_name }}"
+      - --env-file
+      - "{{ fuel_api_runtime_env_file }}"
+      - -f
+      - "{{ fuel_api_runtime_compose_file }}"
+      - -f
+      - "{{ fuel_api_runtime_override_file }}"
+      - up
+      - -d
+      - --no-deps
+      - --wait
+      - --wait-timeout
+      - "{{ fuel_api_runtime_app_wait_timeout | string }}"
+      - "{{ fuel_api_runtime_app_service }}"
+    chdir: "{{ fuel_api_runtime_project_dir }}"
+  environment:
+    IMAGE: "{{ fuel_api_runtime_image }}"
+  register: fuel_api_runtime_app_up_result
+  changed_when: >-
+    'Created' in fuel_api_runtime_app_up_result.stdout or
+    'Recreated' in fuel_api_runtime_app_up_result.stdout or
+    'Started' in fuel_api_runtime_app_up_result.stdout
+  when: fuel_api_runtime_enabled | bool

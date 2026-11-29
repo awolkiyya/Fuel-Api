@@ -1,0 +1,232 @@
+
+###############################################
+# Fuel Surveillance - MediaMTX Configuration
+# Server: Oil-Serv-HPC
+# Private IP: 172.25.14.38
+# Purpose: Live CCTV streaming only
+###############################################
+
+
+###############################################
+# 1. GENERAL SETTINGS
+###############################################
+
+logLevel: info
+logDestinations: [stdout]
+logStructured: true
+
+readTimeout: 10s
+writeTimeout: 10s
+
+writeQueueSize: 512
+udpMaxPayloadSize: 1452
+
+
+###############################################
+# 2. AUTHENTICATION
+###############################################
+
+# Delegate stream and Control API authorization
+# to the trusted Node.js backend.
+
+authMethod: http
+
+# Replace 3000 with the actual private API port.
+authHTTPAddress: http://172.25.14.39:3000/api/v1/internal/mediamtx/auth
+
+authHTTPExclude: []
+
+# Do not configure anonymous read access.
+# The Node.js API must authorize each requested action.
+
+
+###############################################
+# 3. CONTROL API
+###############################################
+
+# Required for Node.js to dynamically manage
+# MediaMTX camera paths.
+
+api: true
+
+# Listen inside the MediaMTX container.
+# Restrict host-level access to the API server.
+apiAddress: :9997
+
+apiEncryption: false
+
+apiAllowOrigins: []
+
+apiTrustedProxies: []
+
+
+###############################################
+# 4. RTSP SERVER
+###############################################
+
+rtsp: true
+
+# RTSP server transports.
+rtspTransports: [tcp]
+
+rtspEncryption: "no"
+
+rtspAddress: :8554
+
+rtspAuthMethods: [basic]
+
+
+###############################################
+# 5. WEBRTC SERVER
+###############################################
+
+webrtc: true
+
+webrtcAddress: :8889
+
+# TLS is terminated by the HTTPS reverse proxy.
+# WebRTC media remains encrypted through DTLS-SRTP.
+webrtcEncryption: false
+
+webrtcAllowOrigins:
+  - https://oilserv.yourdomain.com
+
+webrtcLocalUDPAddress: :8189
+
+# Enable only if your network requires TCP ICE.
+webrtcLocalTCPAddress: ""
+
+# Replace with the actual public DNS name of MediaMTX.
+webrtcIPsFromInterfaces: true
+
+webrtcAdditionalHosts:
+  - video.yourdomain.com
+
+# Configure TURN if direct WebRTC connectivity
+# is not possible across your network.
+webrtcICEServers2: []
+
+webrtcHandshakeTimeout: 10s
+webrtcTrackGatherTimeout: 2s
+
+
+###############################################
+# 6. DISABLE UNUSED STREAMING PROTOCOLS
+###############################################
+
+rtmp: false
+
+hls: false
+
+srt: false
+
+moq: false
+
+
+###############################################
+# 7. DISABLE RECORDING AND PLAYBACK
+###############################################
+
+# No recorded video or playback archive.
+
+playback: false
+
+pathDefaults:
+  # Recording must remain disabled.
+  record: false
+
+  # Pull camera streams using RTSP over TCP.
+  rtspTransport: tcp
+
+  # Do not replace existing publishers automatically.
+  overridePublisher: false
+
+
+###############################################
+# 8. MONITORING
+###############################################
+
+metrics: false
+
+pprof: false
+
+
+###############################################
+# 9. DYNAMIC CAMERA PATHS
+###############################################
+
+# Camera paths are registered by the Node.js API
+# through the authenticated MediaMTX Control API.
+
+###############################################
+# DYNAMIC CAMERA PATHS
+###############################################
+
+paths:
+
+  # ==========================================
+  # STATION 01
+  # ==========================================
+
+  station-01/entrance:
+    source: rtsp://camera_user:password@10.10.1.101:554/Streaming/Channels/101
+
+  station-01/fuel-pumps:
+    source: rtsp://camera_user:password@10.10.1.102:554/Streaming/Channels/101
+
+  station-01/cashier:
+    source: rtsp://camera_user:password@10.10.1.103:554/Streaming/Channels/101
+
+  station-01/storage:
+    source: rtsp://camera_user:password@10.10.1.104:554/Streaming/Channels/101
+
+
+  # ==========================================
+  # STATION 02
+  # ==========================================
+
+  station-02/entrance:
+    source: rtsp://camera_user:password@10.10.2.101:554/Streaming/Channels/101
+
+  station-02/fuel-pumps:
+    source: rtsp://camera_user:password@10.10.2.102:554/Streaming/Channels/101
+
+  station-02/cashier:
+    source: rtsp://camera_user:password@10.10.2.103:554/Streaming/Channels/101
+
+  station-02/storage:
+    source: rtsp://camera_user:password@10.10.2.104:554/Streaming/Channels/101
+
+
+  # ==========================================
+  # STATION 03
+  # ==========================================
+
+  station-03/entrance:
+    source: rtsp://camera_user:password@10.10.3.101:554/Streaming/Channels/101
+
+  station-03/fuel-pumps:
+    source: rtsp://camera_user:password@10.10.3.102:554/Streaming/Channels/101
+
+  station-03/cashier:
+    source: rtsp://camera_user:password@10.10.3.103:554/Streaming/Channels/101
+
+  station-03/storage:
+    source: rtsp://camera_user:password@10.10.3.104:554/Streaming/Channels/101
+
+
+  # ==========================================
+  # STATION 18
+  # ==========================================
+
+  station-18/entrance:
+    source: rtsp://camera_user:password@10.10.18.101:554/Streaming/Channels/101
+
+  station-18/fuel-pumps:
+    source: rtsp://camera_user:password@10.10.18.102:554/Streaming/Channels/101
+
+  station-18/cashier:
+    source: rtsp://camera_user:password@10.10.18.103:554/Streaming/Channels/101
+
+  station-18/storage:
+    source: rtsp://camera_user:password@10.10.18.104:554/Streaming/Channels/101
